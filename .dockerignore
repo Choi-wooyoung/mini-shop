@@ -1,0 +1,28 @@
+# ==========================================
+# [STEP 6-4-3 | 추가]
+# Docker 빌드 제외 대상
+# ==========================================
+
+# 기본적으로 모든 파일 제외
+**
+
+# 백엔드 빌드에 필요한 파일만 허용
+!gradlew
+!gradle/
+!gradle/**
+!build.gradle
+!settings.gradle
+!src/
+!src/main/
+!src/main/**
+
+# 민감 정보는 허용된 폴더 내부에서도 제외
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
+**/application-local.properties
+**/application-local.yml
+**/application-local.yaml
