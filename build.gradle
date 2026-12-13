@@ -1,0 +1,81 @@
+plugins {
+    // Java 프로젝트의 컴파일 및 빌드 기능 제공
+    id 'java'
+
+    // Spring Boot 실행 및 빌드 기능 제공
+    id 'org.springframework.boot' version '4.2.0'
+
+    // 의존성 버전 관리
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.example'
+version = '0.0.1-SNAPSHOT'
+description = 'mini-shop'
+
+java {
+    toolchain {
+        // 프로젝트에서 사용할 Java 버전
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    // 외부 라이브러리를 가져올 저장소
+    mavenCentral()
+}
+
+dependencies {
+    // Spring Web MVC: 웹 서버 및 REST API 개발
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+
+    // Spring Data JPA: Java 객체와 DB 테이블 연결 및 데이터 관리
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+
+    // Validation: 입력 데이터의 유효성 검사 (신규 추가)
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+    // MySQL Connector/J: Java와 MySQL 사이의 통신
+    runtimeOnly 'com.mysql:mysql-connector-j'
+
+    // Spring Web MVC 테스트 기능
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+
+    // JUnit 테스트 실행 지원
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    // [STEP 2-14-2 | 추가]
+// MyBatis: 직접 작성한 SQL을 실행하고
+// 조회 결과를 Java 객체로 변환하는 프레임워크
+// Spring Boot에서 MyBatis를 사용할 수 있도록 지원
+    implementation 'org.mybatis.spring.boot:mybatis-spring-boot-starter:4.1.0'
+
+    // [STEP 3-2-1 | 추가]
+// Spring Security에서 제공하는 비밀번호 해싱 기능
+// BCryptPasswordEncoder 등을 사용하기 위한 라이브러리
+    implementation 'org.springframework.security:spring-security-crypto'
+
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+
+    // [STEP 3-4-1 | 추가]
+// JWT 생성, 서명, 검증 등에 필요한 기능 제공
+    implementation 'org.springframework.security:spring-security-oauth2-jose'
+
+    // [STEP 3-5-1 | 추가]
+// HTTP 요청에서 Bearer Token을 추출하고
+// JWT를 검증하여 Spring Security 인증과 연결하는 기능
+    implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
+
+    // [STEP 4-2 | 추가]
+// Spring Boot에서 Redis에 연결하기 위한 라이브러리
+    implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+
+// 캐싱 기능을 사용하기 위한 라이브러리
+    implementation 'org.springframework.boot:spring-boot-starter-cache'
+}
+
+tasks.named('test') {
+    // JUnit Platform을 사용하여 테스트 실행
+    useJUnitPlatform()
+}
+

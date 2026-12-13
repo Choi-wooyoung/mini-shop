@@ -1,0 +1,63 @@
+HELP.md
+.gradle
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+### VS Code ###
+.vscode/
+
+### [STEP 6-2 | 추가] ###
+
+# 환경변수 및 민감 정보
+.env
+.env.*
+!.env.example
+
+# 개인 개발 환경 설정
+application-local.properties
+application-local.yml
+application-local.yaml
+
+# 프론트엔드 의존성 및 빌드 결과
+node_modules/
+frontend/dist/
+
+# 로그 파일
+*.log
+logs/
+
+# 서버 접속용 비밀키
+*.pem
+*.key
+*.p12
+*.jks
