@@ -1,0 +1,212 @@
+# ==========================================
+# [STEP 6-5 | 추가]
+# Mini Shop Docker Compose 설정
+# ==========================================
+
+# Docker Compose 프로젝트 이름
+name: mini-shop
+
+# services:
+# 실행하고 관리할 컨테이너 정의
+services:
+
+  # ========================================
+  # 1. MySQL
+  # ========================================
+  mysql:
+
+    # MySQL 8.4 LTS 이미지 사용
+    image: mysql:8.4
+
+    # Docker 재시작 시 컨테이너 자동 실행
+    # 사용자가 직접 중지한 경우는 제외
+    restart: unless-stopped
+
+    # environment:
+    # 컨테이너 내부에 전달할 환경변수
+    #
+    # ${변수명}:
+    # 프로젝트 최상위 .env 등의 값을 참조
+    #
+    # :? 메시지:
+    # 값이 없거나 비어 있으면 오류 발생
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Required}
+      MYSQL_ROOT_HOST: localhost
+      MYSQL_DATABASE: mini_shop
+      MYSQL_USER: mini_shop_app
+      MYSQL_PASSWORD: ${MINISHOP_DB_PASSWORD:?Required}
+
+    # volumes:
+    # 컨테이너 외부에 데이터를 저장하거나
+    # 호스트의 파일을 컨테이너에 연결
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+
+    # healthcheck:
+    # 컨테이너가 실제로 정상 작동하는지 검사
+    #
+    # $$:
+    # Compose에서 변수를 즉시 치환하지 않고
+    # 컨테이너 내부에서 환경변수를 사용하도록 처리
+    #
+    # 실제 계정으로 DB에 접속하여
+    # 초기화된 테이블 조회 가능 여부 확인
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$$MYSQL_PASSWORD"
+          mysql --protocol=TCP
+          -h 127.0.0.1
+          -u "$$MYSQL_USER"
+          -D "$$MYSQL_DATABASE"
+          -e "SELECT 1 FROM refresh_tokens LIMIT 1"
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+
+  # ========================================
+  # 2. Redis
+  # ========================================
+  redis:
+
+    image: redis:7-alpine
+
+    restart: unless-stopped
+
+    # command:
+    # 컨테이너에서 실행할 명령어 설정
+    #
+    # appendonly yes:
+    # Redis 변경 내용을 디스크에 기록
+    #
+    # requirepass:
+    # Redis 접속 시 비밀번호 인증 요구
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - ${MINISHOP_REDIS_PASSWORD:?Required}
+
+    # redis-cli가 인증에 사용할 비밀번호
+    environment:
+      REDISCLI_AUTH: ${MINISHOP_REDIS_PASSWORD:?Required}
+
+    volumes:
+      - redis-data:/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+
+  # ========================================
+  # 3. Spring Boot 백엔드
+  # ========================================
+  backend:
+
+    # build:
+    # 지정한 위치의 Dockerfile로 이미지 생성
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: mini-shop-backend:local
+
+    restart: unless-stopped
+
+    # depends_on:
+    # 다른 서비스에 대한 실행 의존성 설정
+    #
+    # service_healthy:
+    # 해당 서비스의 healthcheck가 성공해야 실행
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+    environment:
+
+      # Docker 내부에서는 localhost가 아닌
+      # 서비스 이름 mysql을 사용하여 연결
+      MINISHOP_DB_URL: "jdbc:mysql://mysql:3306/mini_shop?allowPublicKeyRetrieval=true"
+
+      MINISHOP_DB_USERNAME: mini_shop_app
+
+      MINISHOP_DB_PASSWORD: ${MINISHOP_DB_PASSWORD:?Required}
+
+      MINISHOP_JWT_SECRET: ${MINISHOP_JWT_SECRET:?Required}
+
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+
+      # Spring Boot의 Redis 비밀번호 설정을
+      # 환경변수로 직접 전달
+      SPRING_DATA_REDIS_PASSWORD: ${MINISHOP_REDIS_PASSWORD:?Required}
+
+      # 배포 환경에서 불필요한 SQL 로그 감소
+      MINISHOP_SHOW_SQL: "false"
+      MINISHOP_MYBATIS_LOG_LEVEL: INFO
+
+    # Spring Boot의 실제 상품 조회 API 호출
+    # HTTP 응답 상태가 200인지 확인
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080 &&
+          printf 'GET /api/products HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          read -r status <&3 &&
+          [[ "$$status" == *" 200 "* ]]
+      interval: 15s
+      timeout: 5s
+      retries: 15
+      start_period: 40s
+
+
+  # ========================================
+  # 4. React + Nginx 프론트엔드
+  # ========================================
+  frontend:
+
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+
+    image: mini-shop-frontend:local
+
+    restart: unless-stopped
+
+    # 백엔드 API가 정상적으로 응답하면 실행
+    depends_on:
+      backend:
+        condition: service_healthy
+
+    # ports:
+    # 호스트 포트와 컨테이너 포트 연결
+    #
+    # 내 컴퓨터의 8081 포트로 접속하면
+    # Nginx 컨테이너의 80 포트로 연결
+    #
+    # 현재는 내 컴퓨터에서만 접속 허용
+    ports:
+      - "127.0.0.1:8081:80"
+
+
+# ==========================================
+# Docker Named Volume 정의
+# ==========================================
+
+volumes:
+  mysql-data:
+  redis-data:
